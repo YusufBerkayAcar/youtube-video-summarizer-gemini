@@ -1,0 +1,30 @@
+# Environment variables & API keys (DO NOT COMMIT)
+.env
+.env.local
+.env.*.local
+
+# Python cache & virtual environment
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+ENV/
+
+# IDE / Editor configuration
+.idea/
+.vscode/
+
+# Audio outputs & downloaded temporary files
+downloaded_audio*
+audio_*
+*.mp3
+*.wav
+*.m4a
+
+# Executables & large binary files
+ffmpeg.exe
+
+# Logs
+*.log

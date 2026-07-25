@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube AI Summarizer</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Feather Icons CDN -->
+  <script src="https://unpkg.com/feather-icons"></script>
+  
+  <!-- Marked.js Markdown Renderer CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- Ambient Glowing Background Elements -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-glow glow-3"></div>
+
+  <!-- NAVIGATION BAR -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="brand-icon">🎥</span>
+      <span class="brand-text">Summarizer<span class="brand-accent">.AI</span></span>
+    </div>
+
+    <div class="nav-actions">
+      <div class="status-pill" id="apiKeyStatus">
+        <span class="status-dot warning"></span>
+        <span class="status-label">Checking API...</span>
+      </div>
+      <div class="status-pill" id="ffmpegStatus">
+        <span class="status-dot warning"></span>
+        <span class="status-label">Checking FFmpeg...</span>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" title="Settings">
+        <i data-feather="settings"></i>
+      </button>
+    </div>
+  </nav>
+
+  <!-- SETTINGS DRAWER (SIDEBAR MODAL) -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="settings-drawer" id="settingsDrawer">
+    <div class="drawer-header">
+      <h3><i data-feather="sliders"></i> Settings</h3>
+      <button class="close-btn" id="closeSettingsBtn">&times;</button>
+    </div>
+    
+    <div class="drawer-body">
+      <div class="form-group">
+        <label for="apiKeyInput">Google Gemini API Key:</label>
+        <input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off">
+        <small class="form-hint">Automatically loaded from .env if present.</small>
+      </div>
+
+      <div class="form-group">
+        <label for="geminiModelSelect">Gemini Model:</label>
+        <select id="geminiModelSelect">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="whisperModelSelect">Whisper Model Size:</label>
+        <select id="whisperModelSelect">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="targetLanguageSelect">Summary Language:</label>
+        <select id="targetLanguageSelect">
+          <option value="Turkish">Turkish (Türkçe)</option>
+          <option value="English">English</option>
+          <option value="Same as Video">Same as Video</option>
+          <option value="Spanish">Spanish</option>
+          <option value="German">German</option>
+          <option value="French">French</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="summaryStyleSelect">Summary Template:</label>
+        <select id="summaryStyleSelect">
+          <option value="Detailed Summary">Detailed Summary</option>
+          <option value="Executive Summary">Executive Summary</option>
+          <option value="Key Takeaways & Bullet Points">Key Takeaways & Bullet Points</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button class="primary-btn full-width" id="saveSettingsBtn">Save & Apply</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="main-container">
+    
+    <!-- HERO SECTION -->
+    <section class="hero-section">
+      <div class="hero-badge">
+        <span class="sparkle">✨</span> Next-Gen Video Intelligence
+      </div>
+      <h1 class="hero-title">YouTube AI Video Summarizer</h1>
+      <p class="hero-subtitle">Transform long YouTube videos into concise, structured executive summaries powered by OpenAI Whisper and Gemini AI.</p>
+    </section>
+
+    <!-- SEARCH / URL INPUT CARD -->
+    <section class="card input-card">
+      <div class="url-input-wrapper">
+        <i data-feather="link" class="input-icon"></i>
+        <input type="url" id="videoUrlInput" placeholder="Paste YouTube video URL here (e.g. https://www.youtube.com/watch?v=...)" autocomplete="off">
+        <button class="primary-btn" id="generateBtn">
+          <span class="btn-text">🚀 Generate Summary</span>
+          <span class="spinner-loader hidden"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- LIVE VIDEO PREVIEW CARD -->
+    <section class="card video-preview-card hidden" id="videoPreviewCard">
+      <div class="preview-layout">
+        <div class="preview-thumbnail">
+          <img id="previewImg" src="" alt="Video Thumbnail">
+        </div>
+        <div class="preview-details">
+          <h3 id="previewTitle" class="video-title">Video Title</h3>
+          <div class="badge-group">
+            <span class="badge-tag" id="previewAuthor">👤 Channel</span>
+            <span class="badge-tag" id="previewDuration">⏱️ 00:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP PROGRESS TIMELINE CARD -->
+    <section class="card progress-card hidden" id="progressCard">
+      <h4 class="progress-title">⚡ Processing Pipeline</h4>
+      
+      <div class="stepper">
+        <div class="step-item" id="step1">
+          <div class="step-icon"><i data-feather="download"></i></div>
+          <div class="step-content">
+            <div class="step-name">1. Download Audio</div>
+            <div class="step-desc">Extracting MP3 track using yt-dlp</div>
+          </div>
+        </div>
+
+        <div class="step-item" id="step2">
+          <div class="step-icon"><i data-feather="mic"></i></div>
+          <div class="step-content">
+            <div class="step-name">2. Whisper Transcription</div>
+            <div class="step-desc">Converting speech to text</div>
+          </div>
+        </div>
+
+        <div class="step-item" id="step3">
+          <div class="step-icon"><i data-feather="cpu"></i></div>
+          <div class="step-content">
+            <div class="step-name">3. Gemini Summarization</div>
+            <div class="step-desc">Synthesizing executive summary</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ERROR ALERT CONTAINER -->
+    <div class="alert-box error hidden" id="errorAlert">
+      <i data-feather="alert-circle"></i>
+      <span id="errorMessage">An error occurred.</span>
+    </div>
+
+    <!-- RESULTS DISPLAY DASHBOARD -->
+    <section class="results-container hidden" id="resultsContainer">
+      
+      <!-- TABS HEADER -->
+      <div class="tabs-header">
+        <button class="tab-btn active" data-tab="summaryTab"><i data-feather="file-text"></i> AI Summary</button>
+        <button class="tab-btn" data-tab="transcriptTab"><i data-feather="align-left"></i> Full Transcript</button>
+        <button class="tab-btn" data-tab="infoTab"><i data-feather="info"></i> Video Details</button>
+      </div>
+
+      <!-- TAB CONTENT PANELS -->
+      <div class="tab-content active" id="summaryTab">
+        <div class="card markdown-body" id="summaryMarkdown">
+          <!-- Summary HTML rendered by marked.js -->
+        </div>
+        
+        <div class="action-bar">
+          <button class="secondary-btn" id="downloadMdBtn">
+            <i data-feather="download"></i> Download Summary (.md)
+          </button>
+          <button class="secondary-btn" id="copySummaryBtn">
+            <i data-feather="copy"></i> Copy to Clipboard
+          </button>
+        </div>
+      </div>
+
+      <div class="tab-content" id="transcriptTab">
+        <div class="card">
+          <textarea id="transcriptTextarea" readonly rows="14"></textarea>
+        </div>
+
+        <div class="action-bar">
+          <button class="secondary-btn" id="downloadTxtBtn">
+            <i data-feather="download"></i> Download Transcript (.txt)
+          </button>
+        </div>
+      </div>
+
+      <div class="tab-content" id="infoTab">
+        <div class="card info-card">
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="info-label">Video Title</span>
+              <span class="info-value" id="infoTitle">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Channel / Uploader</span>
+              <span class="info-value" id="infoAuthor">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Duration</span>
+              <span class="info-value" id="infoDuration">-</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Speech Language</span>
+              <span class="info-value" id="infoLang">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <p>Powered by OpenAI Whisper + Google Gemini AI | Fast HTML5/CSS3 Interface</p>
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="toast hidden">Copied to clipboard!</div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    feather.replace();
+  </script>
+</body>
+</html>
